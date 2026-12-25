@@ -17,19 +17,19 @@
     "@fontsource-variable/space-grotesk": "^5.3.0",
     "chart.js": "^4.5.1",
     "lucide-vue-next": "^1.0.0",
-    "papaparse": "^5.7.0",
-    "vue": "^3.5.43",
+    "papaparse": "^5.7.2",
+    "vue": "^3.5.48",
     "vue-chartjs": "^5.3.4",
     "vue-gtag": "^3.7.1",
-    "vue-router": "^4.6.4"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-vue": "^6.0.9",
+    "@vitejs/plugin-vue": "^6.1.2",
     "csv-parse": "^7.0.3",
-    "prettier": "^3.9.9",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.3.3",
+    "vite": "^8.4.6",
     "vitest": "^5.0.3"
   }
 }

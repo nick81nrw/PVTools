@@ -1,14 +1,26 @@
 version: 2
 updates:
+  # Minor and patch updates are collected in one pull request per directory,
+  # major updates still get their own pull request.
   - package-ecosystem: "npm"
     directory: "/backend"
     schedule:
       interval: "weekly"
+    groups:
+      backend-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Keep the types on the Node.js major version used in Docker and CI
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/pvtools"
     schedule:
       interval: "weekly"
+    groups:
+      frontend-minor-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
