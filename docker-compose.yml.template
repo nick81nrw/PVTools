@@ -8,6 +8,7 @@ services:
     environment:
       # Optional: contact address sent to Nominatim (OSM geocoding usage policy)
       - NOMINATIM_EMAIL=
+    restart: unless-stopped
   frontend:
     build:
       context: pvtools
@@ -16,6 +17,7 @@ services:
         - APP_URL=http://localhost:8888
         # Google Analytics 4 measurement ID (G-...), leave empty to disable
         - GOOGLE_ANALYTICS_ID=
+    restart: unless-stopped
   proxy:
     image: nginx:alpine
     volumes:
