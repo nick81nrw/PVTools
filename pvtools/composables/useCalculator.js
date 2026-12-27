@@ -74,8 +74,14 @@ export const DEFAULT_INPUT = {
   // 'auto' = installed PV power, 'manual' = maxPowerGenerationInverter, 'none'
   inverterMode: 'auto',
   maxPowerGenerationInverter: 5000,
+  // 'ac' = own battery inverter, 'dc' = battery in front of the PV inverter
+  batteryCoupling: 'ac',
+  // 'watt' = the same power for every size, 'cRate' = relative to the capacity
+  batteryPowerMode: 'watt',
   maxPowerGenerationBattery: 0,
   maxPowerLoadBattery: 0,
+  batteryLoadCRate: 0.5,
+  batteryUnloadCRate: 0.5,
   // 'none' | 'watt' (maxPowerFeedIn) | 'percent' (of the PV power) | 'zero'
   feedInMode: 'none',
   maxPowerFeedIn: 0,

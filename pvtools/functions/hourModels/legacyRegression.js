@@ -36,6 +36,8 @@ export const regressionCalc = ({
   batterySocMax,
   maxPowerLoadBattery = 0,
   maxPowerFeedIn = 9999999,
+  clippedPvGeneration = 0,
+  sharedInverterPower = Infinity,
 }) => {
   const maxBatteryLoad =
     maxPowerLoadBattery > 0 ? maxPowerLoadBattery : Infinity
@@ -43,14 +45,23 @@ export const regressionCalc = ({
   let freePowerDynamicGeneration = 0
   if (maxPowerDynamicInverter > 0)
     freePowerDynamicGeneration = maxPowerDynamicInverter
-  else if (maxPowerStaticInverter - staticPowerGeneration > 0)
+  else if (
+    sharedInverterPower === Infinity &&
+    maxPowerStaticInverter - staticPowerGeneration > 0
+  )
     freePowerDynamicGeneration = maxPowerStaticInverter - staticPowerGeneration
   else freePowerDynamicGeneration = 99999999
+  // DC coupling: the battery only gets what the PV leaves of the inverter
+  freePowerDynamicGeneration = Math.min(
+    freePowerDynamicGeneration,
+    Math.max(sharedInverterPower - staticPowerGeneration, 0),
+  )
 
   if (!(energyConsumption > 0)) {
     // no consumption in this hour: all generation is stored or fed in
     const charged = chargeBattery({
       surplus: Math.max(staticPowerGeneration, 0),
+      clippedPv: clippedPvGeneration,
       batterySoc,
       batterySocMax,
       batteryLoadEfficiency,
@@ -138,7 +149,12 @@ export const regressionCalc = ({
 
   // discharge, the battery must not go below its minimum state of charge
   const usableBatteryEnergy = Math.max(batterySoc - batterySocMin, 0)
-  const batteryDischarge = Math.min(usedEnergyBattery, usableBatteryEnergy)
+  const batteryDischarge = Math.min(
+    usedEnergyBattery,
+    usableBatteryEnergy,
+    // DC coupling: PV and battery together stay within the inverter power
+    Math.max(sharedInverterPower - selfUsedEnergyPV, 0),
+  )
   const selfUsedEnergyBattery = batteryDischarge * batteryUnloadEfficiency
   const lossesUnloadBattery = batteryDischarge - selfUsedEnergyBattery
 
@@ -148,8 +164,10 @@ export const regressionCalc = ({
     lossesLoadBattery,
     feedInEnergyGrid,
     missedFeedInPowerGrid,
+    missedInverterPower,
   } = chargeBattery({
     surplus: overflowPv,
+    clippedPv: clippedPvGeneration,
     batterySoc: batterySoc - batteryDischarge,
     batterySocMax,
     batteryLoadEfficiency,
@@ -172,6 +190,7 @@ export const regressionCalc = ({
     lossesLoadBattery,
     lossesPvGeneration,
     missedFeedInPowerGrid,
+    missedInverterPower,
     losses,
     newBatterySoc,
     batteryCharge,

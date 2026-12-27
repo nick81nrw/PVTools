@@ -4,6 +4,7 @@ import {
   normalizeHourlyRadiation,
 } from './energyFlow.js'
 import {
+  batteryPowerLimits,
   checkEnergyBalance,
   paybackYears,
   resolveLimits,
@@ -233,5 +234,107 @@ describe('legacy hour model', () => {
       Object.fromEntries(KEYS.map((k) => [k, Number(r[k].toFixed(4))])),
     )
     expect(rounded).toMatchSnapshot()
+  })
+})
+
+describe('battery coupling', () => {
+  const simulate = (overrides) =>
+    simulateBatterySizes({
+      powerGenAndConsumption,
+      input: { ...input, ...overrides },
+      batterySizes: [2000, 6000],
+      regressionDb,
+    })
+  const small = { inverterMode: 'manual', maxPowerGenerationInverter: 800 }
+  const ac = simulate({ ...small, batteryCoupling: 'ac' })
+  const dc = simulate({ ...small, batteryCoupling: 'dc' })
+
+  test('without battery the coupling makes no difference', () => {
+    expect(dc[0].selfUsedEnergy).toBeCloseTo(ac[0].selfUsedEnergy, 0)
+    expect(dc[0].fedInPower).toBeCloseTo(ac[0].fedInPower, 0)
+  })
+
+  test('with a small inverter DC coupling loses less PV energy', () => {
+    for (const i of [1, 2]) {
+      expect(dc[i].missedInverterPower).toBeLessThan(ac[i].missedInverterPower)
+      expect(dc[i].fedInPower).toBeGreaterThan(ac[i].fedInPower)
+      expect(dc[i].balance.ok).toBe(true)
+    }
+  })
+
+  test('without an inverter limit both are the same', () => {
+    const none = { inverterMode: 'none' }
+    expect(simulate({ ...none, batteryCoupling: 'dc' })[2].costSavings).toBe(
+      simulate({ ...none, batteryCoupling: 'ac' })[2].costSavings,
+    )
+  })
+
+  test('the balance holds with heat pump and car charged with surplus', () => {
+    simulate({
+      ...small,
+      batteryCoupling: 'dc',
+      heatPumpEnabled: true,
+      heatPumpMode: 'consumption',
+      heatPumpConsumption: 3000,
+      heatPumpJaz: 3.5,
+      heatPumpHeatingLimit: 15,
+      heatPumpArea: 140,
+      heatPumpBuilding: 'renovated',
+      heatPumpPersons: 3,
+      evEnabled: true,
+      evKmPerYear: 12000,
+      evConsumption: 18,
+      evHomeShare: 80,
+      evPower: 11000,
+      evBatteryKwh: 60,
+      evPresence: 'home',
+      evChargingMode: 'surplus',
+    }).forEach((r) => expect(r.balance.ok).toBe(true))
+  })
+})
+
+describe('battery power', () => {
+  test('in watt it is the same for every size', () => {
+    const watt = { maxPowerLoadBattery: 3000, maxPowerGenerationBattery: 2000 }
+    expect(batteryPowerLimits(5000, watt)).toEqual({
+      charge: 3000,
+      discharge: 2000,
+    })
+    expect(batteryPowerLimits(10000, watt)).toEqual(
+      batteryPowerLimits(5000, watt),
+    )
+  })
+
+  test('as C rate it grows with the capacity, 0 = no limit', () => {
+    const cRate = {
+      batteryPowerMode: 'cRate',
+      batteryLoadCRate: 0.5,
+      batteryUnloadCRate: 0,
+      maxPowerLoadBattery: 100,
+    }
+    expect(batteryPowerLimits(5000, cRate)).toEqual({
+      charge: 2500,
+      discharge: 0,
+    })
+    expect(batteryPowerLimits(10000, cRate).charge).toBe(5000)
+  })
+
+  test('the simulation applies the C rate to every size', () => {
+    const results = simulateBatterySizes({
+      powerGenAndConsumption,
+      input: {
+        ...input,
+        batteryPowerMode: 'cRate',
+        batteryLoadCRate: 0.2,
+        batteryUnloadCRate: 0.2,
+      },
+      batterySizes: [2000, 6000],
+      regressionDb,
+    })
+    results.slice(1).forEach((r) => {
+      const max = Math.max(...r.energyFlow.map((row) => row.batteryCharge))
+      expect(max).toBeCloseTo(r.size * 0.2, 6)
+      expect(r.balance.ok).toBe(true)
+    })
   })
 })

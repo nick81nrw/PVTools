@@ -55,6 +55,8 @@ import {
  * @param {number} params.maxPowerDynamicInverter discharge power of the battery in W, 0 = unlimited
  * @param {number} params.maxPowerLoadBattery charge power of the battery in W, 0 = unlimited
  * @param {number} params.maxPowerFeedIn feed-in limit in W
+ * @param {number} params.clippedPvGeneration PV above the inverter power in Wh that a DC-coupled battery can store
+ * @param {number} params.sharedInverterPower power in W shared by PV and a DC-coupled battery, Infinity for AC coupling
  * @param {number} params.batterySoc state of charge at the start of the hour in Wh
  * @param {number} params.batterySocMin minimum state of charge in Wh
  * @param {number} params.batterySocMax capacity in Wh
@@ -77,6 +79,8 @@ export const calcHourWithLoadDistribution = ({
   batterySocMax,
   maxPowerLoadBattery = 0,
   maxPowerFeedIn = 9999999,
+  clippedPvGeneration = 0,
+  sharedInverterPower = Infinity,
 }) => {
   const pv = Math.max(staticPowerGeneration, 0)
   const maxBatteryLoad =
@@ -91,6 +95,7 @@ export const calcHourWithLoadDistribution = ({
   if (!(totalConsumption > 0)) {
     const charged = chargeBattery({
       surplus: pv,
+      clippedPv: clippedPvGeneration,
       batterySoc,
       batterySocMax,
       batteryLoadEfficiency,
@@ -113,9 +118,10 @@ export const calcHourWithLoadDistribution = ({
   }
 
   // discharge power: battery inverter, or what the shared PV inverter has left
+  // (DC coupling: limited per load level by sharedInverterPower below)
   let maxDischargePower = Infinity
   if (maxPowerDynamicInverter > 0) maxDischargePower = maxPowerDynamicInverter
-  else if (maxPowerStaticInverter - pv > 0)
+  else if (sharedInverterPower === Infinity && maxPowerStaticInverter - pv > 0)
     maxDischargePower = maxPowerStaticInverter - pv
 
   // 1. load levels of the household in this hour, scaled to its consumption
@@ -146,8 +152,12 @@ export const calcHourWithLoadDistribution = ({
     selfUsedEnergyPV += level.share * (pvHousehold + pvFlat + pvFlatNoBattery)
     flatFromPv += level.share * pvFlat
     flatNoBatteryFromPv += level.share * pvFlatNoBattery
-    const forHousehold = Math.min(level.power - pvHousehold, maxDischargePower)
-    const forFlat = Math.min(flat - pvFlat, maxDischargePower - forHousehold)
+    const dischargePower = Math.min(
+      maxDischargePower,
+      Math.max(sharedInverterPower - pvHousehold - pvFlat - pvFlatNoBattery, 0),
+    )
+    const forHousehold = Math.min(level.power - pvHousehold, dischargePower)
+    const forFlat = Math.min(flat - pvFlat, dischargePower - forHousehold)
     batteryDemand += level.share * (forHousehold + forFlat)
     flatBatteryDemand += level.share * forFlat
   }
@@ -167,8 +177,10 @@ export const calcHourWithLoadDistribution = ({
     lossesLoadBattery,
     feedInEnergyGrid,
     missedFeedInPowerGrid,
+    missedInverterPower,
   } = chargeBattery({
     surplus: Math.max(pv - pvUsedDc, 0),
+    clippedPv: clippedPvGeneration,
     batterySoc: batterySoc - batteryDischarge,
     batterySocMax,
     batteryLoadEfficiency,
@@ -188,6 +200,7 @@ export const calcHourWithLoadDistribution = ({
     gridUsedEnergy,
     feedInEnergyGrid,
     missedFeedInPowerGrid,
+    missedInverterPower,
     lossesPvGeneration,
     lossesUnloadBattery,
     lossesLoadBattery,

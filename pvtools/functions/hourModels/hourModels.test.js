@@ -112,4 +112,63 @@ describe.each(HOUR_MODELS)('hour model $id', (model) => {
       },
     )
   })
+
+  test('DC coupling: the battery stores PV above the inverter power', () => {
+    const params = {
+      energyGeneration: 3000,
+      energyConsumption: 0,
+      batterySoc: 5000,
+      maxPowerGenerationInverter: 800,
+    }
+    const ac = hour(params)
+    expect(ac.batteryCharge).toBeCloseTo(800, 6)
+    expect(ac.missedInverterPower).toBeCloseTo(2200, 6)
+    const dc = hour({ ...params, batteryCoupling: 'dc' })
+    expect(dc.batteryCharge).toBeCloseTo(3000, 6)
+    expect(dc.missedInverterPower).toBeCloseTo(0, 6)
+  })
+
+  test('DC coupling: only the inverter power can be fed in', () => {
+    const dc = hour({
+      energyGeneration: 3000,
+      energyConsumption: 0,
+      batterySoc: 5000,
+      maxPowerGenerationInverter: 800,
+      maxPowerLoadBattery: 1000,
+      batteryCoupling: 'dc',
+    })
+    expect(dc.batteryCharge).toBeCloseTo(1000, 6)
+    expect(dc.feedInEnergyGrid).toBeCloseTo(800, 6)
+    expect(dc.missedInverterPower).toBeCloseTo(1200, 6)
+  })
+
+  test('DC coupling: PV and battery together stay within the inverter power', () => {
+    for (const energyGeneration of [0, 400, 800, 3000]) {
+      const dc = hour({
+        energyGeneration,
+        energyConsumption: 3000,
+        batterySoc: 9000,
+        maxPowerGenerationInverter: 800,
+        batteryCoupling: 'dc',
+      })
+      expect(dc.selfUsedEnergy).toBeLessThanOrEqual(800 + 1e-9)
+    }
+  })
+
+  test('DC coupling: a full year keeps the energy balance', () => {
+    let batterySoc = base.batterySocMin
+    Object.values(normalizeHourlyRadiation(seriescalc.outputs.hourly)).forEach(
+      ({ P }, i) => {
+        const data = hour({
+          energyGeneration: P,
+          energyConsumption: i % 24 === 3 ? 0 : 150 + (i % 11) * 120,
+          batterySoc,
+          maxPowerGenerationInverter: 800,
+          maxPowerFeedIn: 600,
+          batteryCoupling: 'dc',
+        })
+        batterySoc = data.newBatterySoc
+      },
+    )
+  })
 })
