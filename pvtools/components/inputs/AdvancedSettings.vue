@@ -108,22 +108,96 @@
           :min="1"
           :max="100"
         />
-        <NumberField
-          v-model="input.maxPowerLoadBattery"
-          label="Max. Ladeleistung"
-          unit="W"
-          :min="0"
-          :step="100"
-          hint="Maximale Ladeleistung des Speichers. 0 = keine Begrenzung"
+      </div>
+
+      <div>
+        <div
+          class="mb-2 flex items-center gap-1 text-xs font-medium text-muted"
+        >
+          Lade- und Entladeleistung
+          <span
+            class="cursor-help"
+            title="In Watt gilt derselbe Wert für jede Speichergröße. In C wächst die Leistung mit der Kapazität: 0,5 C sind 5 kW bei 10 kWh."
+            ><Info class="h-3.5 w-3.5"
+          /></span>
+        </div>
+        <SegmentedControl
+          v-model="input.batteryPowerMode"
+          :options="[
+            { value: 'watt', label: 'Watt' },
+            { value: 'cRate', label: 'C (je Größe)' },
+          ]"
         />
-        <NumberField
-          v-model="input.maxPowerGenerationBattery"
-          label="Max. Entladeleistung"
-          unit="W"
-          :min="0"
-          :step="100"
-          hint="Maximale Entladeleistung des Speichers. 0 = keine Begrenzung"
+        <div
+          v-if="input.batteryPowerMode === 'cRate'"
+          class="mt-2 grid grid-cols-2 gap-3"
+        >
+          <NumberField
+            v-model="input.batteryLoadCRate"
+            label="Max. Ladeleistung"
+            unit="C"
+            :min="0"
+            :max="10"
+            :step="0.1"
+            hint="Relativ zur Kapazität, siehe Datenblatt. 0 = keine Begrenzung"
+          />
+          <NumberField
+            v-model="input.batteryUnloadCRate"
+            label="Max. Entladeleistung"
+            unit="C"
+            :min="0"
+            :max="10"
+            :step="0.1"
+            hint="Relativ zur Kapazität, siehe Datenblatt. 0 = keine Begrenzung"
+          />
+        </div>
+        <div v-else class="mt-2 grid grid-cols-2 gap-3">
+          <NumberField
+            v-model="input.maxPowerLoadBattery"
+            label="Max. Ladeleistung"
+            unit="W"
+            :min="0"
+            :step="100"
+            hint="Maximale Ladeleistung des Speichers. 0 = keine Begrenzung"
+          />
+          <NumberField
+            v-model="input.maxPowerGenerationBattery"
+            label="Max. Entladeleistung"
+            unit="W"
+            :min="0"
+            :step="100"
+            hint="Maximale Entladeleistung des Speichers. 0 = keine Begrenzung"
+          />
+        </div>
+        <p
+          v-if="input.batteryPowerMode === 'cRate'"
+          class="mt-2 font-mono text-xs text-muted"
+        >
+          bei 10 kWh: laden {{ powerLabel(examplePower.charge) }}, entladen
+          {{ powerLabel(examplePower.discharge) }}
+        </p>
+      </div>
+
+      <div>
+        <div class="mb-2 text-xs font-medium text-muted">
+          Anschluss des Speichers
+        </div>
+        <SegmentedControl
+          v-model="input.batteryCoupling"
+          :options="[
+            { value: 'ac', label: 'AC-gekoppelt' },
+            { value: 'dc', label: 'DC-gekoppelt' },
+          ]"
         />
+        <p class="mt-1.5 text-xs text-muted">
+          {{
+            input.batteryCoupling === 'dc'
+              ? 'Der Speicher hängt vor dem Wechselrichter (Hybridwechselrichter, viele Balkonkraftwerke). Er lädt auch mit PV-Leistung oberhalb der Wechselrichtergrenze und teilt sich den Wechselrichter mit der PV.'
+              : 'Der Speicher hat einen eigenen Wechselrichter. PV-Leistung oberhalb der Wechselrichtergrenze geht verloren.'
+          }}
+          Der Unterschied zeigt sich, wenn der Wechselrichter kleiner ist als
+          die PV-Leistung.
+        </p>
       </div>
 
       <div>
@@ -265,11 +339,15 @@ import {
 import { useCalculator } from '../../composables/useCalculator.js'
 import { ratingLimits } from '../../functions/batteryEconomics.js'
 import { getHourModel, HOUR_MODELS } from '../../functions/hourModels/index.js'
+import { batteryPowerLimits } from '../../functions/simulation.js'
 import { batteryLabel, num } from '../../lib/format.js'
 import NumberField from '../ui/NumberField.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 
 const { input, batterySizes, limits, reset } = useCalculator()
+
+const examplePower = computed(() => batteryPowerLimits(10000, input))
+const powerLabel = (watt) => (watt > 0 ? `${num(watt)} W` : 'unbegrenzt')
 
 const newSize = ref(null)
 const validNewSize = computed(

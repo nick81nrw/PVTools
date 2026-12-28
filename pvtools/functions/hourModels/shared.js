@@ -45,22 +45,29 @@ export const createRegression = ({ energyConsumption }) => {
 
 /**
  * Stores PV surplus in the battery (limited by free capacity and charging
- * power), the rest is fed into the grid (limited by the feed-in limit)
+ * power), the rest is fed into the grid (limited by the feed-in limit).
+ *
+ * clippedPv is PV energy above the inverter power that a DC-coupled battery
+ * can still store. What is left after charging can only be fed in up to the
+ * free inverter power (= surplus), the rest is lost (missedInverterPower).
  */
 export const chargeBattery = ({
   surplus,
+  clippedPv = 0,
   batterySoc,
   batterySocMax,
   batteryLoadEfficiency,
   maxBatteryLoad,
   maxPowerFeedIn,
 }) => {
+  const available = surplus + clippedPv
   const freeCapacity = Math.max(batterySocMax - batterySoc, 0)
   const batteryCharge = Math.max(
-    Math.min(surplus, freeCapacity / batteryLoadEfficiency, maxBatteryLoad),
+    Math.min(available, freeCapacity / batteryLoadEfficiency, maxBatteryLoad),
     0,
   )
-  const feedInEnergyGridBase = surplus - batteryCharge
+  const remaining = available - batteryCharge
+  const feedInEnergyGridBase = Math.min(remaining, surplus)
   const feedInEnergyGrid = Math.min(feedInEnergyGridBase, maxPowerFeedIn)
   return {
     batteryCharge,
@@ -68,6 +75,7 @@ export const chargeBattery = ({
     lossesLoadBattery: batteryCharge * (1 - batteryLoadEfficiency),
     feedInEnergyGrid,
     missedFeedInPowerGrid: feedInEnergyGridBase - feedInEnergyGrid,
+    missedInverterPower: remaining - feedInEnergyGridBase,
   }
 }
 

@@ -49,6 +49,21 @@ export const resolveLimits = (input) => {
   return { inverterPower, feedInLimit: feedInLimit ?? Infinity }
 }
 
+/**
+ * Charge and discharge power of a battery in W, 0 = no limit. In the mode
+ * 'cRate' the power grows with the capacity: 0.5 C = 5 kW for 10 kWh.
+ */
+export const batteryPowerLimits = (size, input) =>
+  input.batteryPowerMode === 'cRate'
+    ? {
+        charge: Math.max(input.batteryLoadCRate || 0, 0) * size,
+        discharge: Math.max(input.batteryUnloadCRate || 0, 0) * size,
+      }
+    : {
+        charge: Math.max(input.maxPowerLoadBattery || 0, 0),
+        discharge: Math.max(input.maxPowerGenerationBattery || 0, 0),
+      }
+
 /** payback time in years, Infinity if the investment never pays back */
 export const paybackYears = (costs, yearlySavings) =>
   yearlySavings > 0 && Number.isFinite(costs) ? costs / yearlySavings : Infinity
@@ -104,10 +119,6 @@ export const simulateBatterySizes = ({
 
   const limitParams = {}
   if (inverterPower > 0) limitParams.maxPowerGenerationInverter = inverterPower
-  if (input.maxPowerGenerationBattery > 0)
-    limitParams.maxPowerGenerationBattery = input.maxPowerGenerationBattery
-  if (input.maxPowerLoadBattery > 0)
-    limitParams.maxPowerLoadBattery = input.maxPowerLoadBattery
   if (feedInLimit < Infinity) limitParams.maxPowerFeedIn = feedInLimit
 
   // heat pump and car (beta), the same for every battery size; the surplus
@@ -136,6 +147,7 @@ export const simulateBatterySizes = ({
         ? minSocWithoutBattery
         : (size * input.batterySocMinPercent) / 100
     const startSoc = newSoc
+    const batteryPower = batteryPowerLimits(size, input)
 
     let energyFlowData = powerGenAndConsumption.map((genConsumption, i) => {
       const energyFlowObj = {
@@ -152,6 +164,7 @@ export const simulateBatterySizes = ({
         dayTime: genConsumption.dayTime,
         regressionDb,
         hourModel: input.hourModel,
+        batteryCoupling: input.batteryCoupling,
       }
       if (loads) {
         energyFlowObj.flatConsumption = loads.heatPump[i]
@@ -160,14 +173,10 @@ export const simulateBatterySizes = ({
       }
       if (inverterPower > 0)
         energyFlowObj.maxPowerGenerationInverter = inverterPower
-      if (
-        input.maxPowerGenerationBattery &&
-        input.maxPowerGenerationBattery > 0
-      )
-        energyFlowObj.maxPowerGenerationBattery =
-          input.maxPowerGenerationBattery
-      if (input.maxPowerLoadBattery && input.maxPowerLoadBattery > 0)
-        energyFlowObj.maxPowerLoadBattery = input.maxPowerLoadBattery
+      if (batteryPower.discharge > 0)
+        energyFlowObj.maxPowerGenerationBattery = batteryPower.discharge
+      if (batteryPower.charge > 0)
+        energyFlowObj.maxPowerLoadBattery = batteryPower.charge
       if (feedInLimit < Infinity) energyFlowObj.maxPowerFeedIn = feedInLimit
 
       const hourFlow = energyFlow(energyFlowObj)

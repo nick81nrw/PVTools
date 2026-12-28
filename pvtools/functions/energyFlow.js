@@ -23,6 +23,9 @@ Parameters object:
     maxPowerLoadBattery (optional): 2300 (watts)
     maxPowerFeedIn (optional): 8500 (watts) for feedIn regulations (70% rule in germany)
     dayTime (optional): to identify this time
+    batteryCoupling (optional): 'ac' (default) = the battery only gets PV within the inverter power,
+        'dc' = the battery sits in front of the inverter: it also stores PV above
+        maxPowerGenerationInverter and shares the inverter with the PV when discharging
     hourModel (optional): id of the hour model, see hourModels/index.js (default: loadDistribution)
 Return object:
     newBatterySoc: 3560 (watthours)
@@ -61,6 +64,7 @@ const energyFlow = ({
   dayTime,
   regressionDb,
   hourModel,
+  batteryCoupling = 'ac',
   flatConsumption = 0,
   flatConsumptionNoBattery = 0,
   pvDirectConsumption = 0,
@@ -85,6 +89,9 @@ const energyFlow = ({
   const pvDirect = Math.min(Math.max(pvDirectConsumption, 0), energyGeneration)
   energyGeneration -= pvDirect
 
+  const sharesInverter =
+    batteryCoupling === 'dc' && maxPowerGenerationInverter > 0
+
   const model = getHourModel(hourModel)
   const householdConsumption = energyConsumption
   const flatTotal = flatConsumption + flatConsumptionNoBattery
@@ -105,6 +112,7 @@ const energyFlow = ({
     batteryDischarge,
     flatSelfUsed: modelFlatSelfUsed,
     flatNoBatterySelfUsed: modelFlatNoBatterySelfUsed,
+    missedInverterPower: clippedNotStored,
   } = model.calculate({
     regressionDb,
     energyConsumption: model.supportsFlatLoads
@@ -118,6 +126,10 @@ const energyFlow = ({
     maxPowerStaticInverter: maxPowerGenerationInverter,
     maxPowerDynamicInverter: maxPowerGenerationBattery,
     maxPowerLoadBattery,
+    clippedPvGeneration: sharesInverter ? missedInverterPower : 0,
+    sharedInverterPower: sharesInverter
+      ? maxPowerGenerationInverter - pvDirect
+      : Infinity,
     batterySoc,
     maxPowerFeedIn,
     batterySocMin,
@@ -125,6 +137,8 @@ const energyFlow = ({
     batteryLoadEfficiency,
     batteryUnloadEfficiency,
   })
+
+  if (sharesInverter) missedInverterPower = clippedNotStored
 
   // models without flat loads: split the self used energy by consumption
   const totalWithoutDirect = householdConsumption + flatTotal

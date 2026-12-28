@@ -2,6 +2,11 @@
 export default [
   {
     realm: 'Neuigkeiten',
+    title: 'DC-gekoppelte Speicher und Leistung in C (12/26)',
+    text: 'In den Experten-Einstellungen kannst du jetzt wählen, ob dein Speicher AC- oder DC-gekoppelt ist. Ein DC-gekoppelter Speicher (Hybridwechselrichter, viele Balkonkraftwerke mit Speicher) lädt auch mit PV-Leistung, die über der Leistung des Wechselrichters liegt. Bisher ging sie in der Rechnung verloren. Das macht vor allem dann einen Unterschied, wenn der Wechselrichter deutlich kleiner ist als die PV-Leistung. Außerdem lässt sich die Lade- und Entladeleistung in C angeben, sie wächst dann mit der Speichergröße: 0,5 C sind 5 kW bei 10 kWh.',
+  },
+  {
+    realm: 'Neuigkeiten',
     title: 'Was wäre, wenn sich die Preise ändern? (10/26)',
     text: 'Unter den Ergebnissen kannst du jetzt Strompreis, Einspeisevergütung und Speicherpreis mit Schiebereglern verändern. Die Empfehlung wird sofort neu bewertet, ohne neue Berechnung. Eine Tabelle zeigt auf einen Blick, welche Speichergröße sich bei welchem Strompreis und Speicherpreis lohnt.',
   },
@@ -113,7 +118,7 @@ export default [
   {
     realm: 'Erweitert',
     title: 'Maximalleistung Wechselrichter und Speicher',
-    text: 'Die AC-Leistung des Wechselrichters entspricht standardmäßig der installierten PV-Leistung und wird bei den Dachflächen angezeigt. Wenn dein Wechselrichter kleiner ist, trag in den Experten-Einstellungen einen eigenen Wert ein; was darüber liegt, wird abgeregelt und in den Details angezeigt. Der Wert bestimmt außerdem den Wirkungsgrad des Wechselrichters bei Teillast. Für den Speicher kannst du die maximale Lade- und Entladeleistung getrennt festlegen.',
+    text: 'Die AC-Leistung des Wechselrichters entspricht standardmäßig der installierten PV-Leistung und wird bei den Dachflächen angezeigt. Wenn dein Wechselrichter kleiner ist, trag in den Experten-Einstellungen einen eigenen Wert ein; was darüber liegt, wird abgeregelt und in den Details angezeigt. Der Wert bestimmt außerdem den Wirkungsgrad des Wechselrichters bei Teillast. Für den Speicher kannst du die maximale Lade- und Entladeleistung getrennt festlegen, in Watt oder in C (relativ zur Speichergröße), und wählen, ob er AC- oder DC-gekoppelt ist.',
   },
   {
     realm: 'Erweitert',

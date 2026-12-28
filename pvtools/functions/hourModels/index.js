@@ -22,6 +22,10 @@
  *   maxPowerDynamicInverter discharge power of the battery, 0 = unlimited
  *   maxPowerLoadBattery     charge power of the battery, 0 = unlimited
  *   maxPowerFeedIn          feed-in limit (Infinity / undefined = unlimited)
+ *   clippedPvGeneration     PV energy above the inverter power that a DC-coupled
+ *                           battery can still store, 0 for AC coupling
+ *   sharedInverterPower     power the PV and a DC-coupled battery share,
+ *                           Infinity for AC coupling (own battery inverter)
  *   batterySoc              state of charge at the start of the hour
  *   batterySocMin           minimum state of charge
  *   batterySocMax           capacity
@@ -48,11 +52,13 @@
  *   losses                  sum of all losses
  *   feedInEnergyGrid        energy fed into the grid
  *   missedFeedInPowerGrid   energy curtailed by the feed-in limit
+ *   missedInverterPower     part of clippedPvGeneration that was not stored
  *   newBatterySoc           state of charge at the end of the hour
  *
  * Balance per hour:
- *   generation = selfUsedEnergyPV + lossesPvGeneration + batteryCharge
- *                + feedInEnergyGrid + missedFeedInPowerGrid
+ *   staticPowerGeneration + clippedPvGeneration
+ *              = selfUsedEnergyPV + lossesPvGeneration + batteryCharge
+ *                + feedInEnergyGrid + missedFeedInPowerGrid + missedInverterPower
  *   batterySoc + batteryCharge - lossesLoadBattery - batteryDischarge = newBatterySoc
  *   consumption = selfUsedEnergy + gridUsedEnergy
  */

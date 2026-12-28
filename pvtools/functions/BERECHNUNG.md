@@ -93,6 +93,32 @@ Stunde). Oberhalb der Datenbank (ab 3.500 Wh pro Stunde) erzeugt
 Laden und Entladen in derselben Stunde ist gewollt: Der Speicher deckt die
 Lastspitzen, während der PV-Überschuss der ruhigen Minuten ihn lädt.
 
+### Anschluss des Speichers: AC oder DC (`batteryCoupling`)
+
+- **AC-gekoppelt** (Standard): Der Speicher hat einen eigenen
+  Wechselrichter. Die PV wird zuerst auf die Leistung des PV-Wechselrichters
+  begrenzt, der Speicher bekommt nur, was darunter übrig bleibt.
+- **DC-gekoppelt**: Der Speicher hängt vor dem gemeinsamen Wechselrichter
+  (Hybridwechselrichter, viele Balkonkraftwerke mit Speicher).
+  - Laden: Auch PV oberhalb der Wechselrichterleistung
+    (`clippedPvGeneration`) lädt den Speicher. Was danach übrig ist, wird
+    höchstens bis zur freien Wechselrichterleistung eingespeist, der Rest ist
+    „Abregelung Wechselrichter“.
+  - Entladen: PV und Speicher teilen sich den Wechselrichter. Je Laststufe
+    liefert der Speicher höchstens `Wechselrichterleistung − PV-Anteil`.
+
+Ohne Speicher oder ohne Wechselrichtergrenze sind beide Varianten gleich. Für
+beide gelten dieselben eingestellten Lade- und Entladewirkungsgrade;
+zusätzliche Wandlungsverluste der AC-Kopplung sind nicht modelliert und müssen
+dort eingerechnet werden. Der Speicher entlädt nur für den Verbrauch, nie ins
+Netz.
+
+### Lade- und Entladeleistung (`batteryPowerLimits`)
+
+Entweder in Watt (derselbe Wert für jede Speichergröße) oder als C-Rate
+relativ zur Kapazität: `Leistung = C · Kapazität`, 0,5 C sind 5 kW bei
+10 kWh. 0 bedeutet in beiden Fällen keine Begrenzung.
+
 ### Beispiel
 
 500 Wh Verbrauch, 1.000 Wh PV, Wechselrichter mit 6 kW. Bei rund 17 %
